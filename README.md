@@ -68,6 +68,8 @@ npm install
 npm run dev
 ```
 
+The same report is served as JSON, for anything that wants the numbers without the page: `GET /api/audit?limit=500&start=1`.
+
 Capture a fresh response from the API (spends 2 credits):
 
 ```bash
@@ -85,7 +87,11 @@ npm run typecheck
 
 ## Status
 
-Steps 1 and 2 of the dev flow are complete. The data contract is locked against a real capture and against CMC's published definitions, and the engine is implemented and tested: 20 tests pass against the committed response, covering all four identities, the rank matrix, the contradictions, the cost curve, the power law, the anomaly scores, the sensitivity bands, the three segment families, the roundness bounds and determinism. Next is Step 3, the live route and the UI.
+Steps 1 to 3 of the dev flow are complete. The data contract is locked against a real capture and against CMC's published definitions, the engine is implemented and tested, 20 tests pass against the committed response, and the page runs on a live scan.
+
+The scan lives in `lib/scan-live.ts` and is served two ways: the report calls it directly on every request, and `GET /api/audit` returns the same report as JSON. A refused call answers with the upstream HTTP status, the CMC error code and a readable reason, so a bad key, a spent minute limit, a spent monthly credit limit, a timeout, an unreachable host or an unexpected payload shape each render as a named failure instead of a blank page. Nothing on the scan path is cached, because a frozen capture timestamp would be a false claim of freshness.
+
+Next is a review round on the built app, then deployment, the demo video, the X post and the submission.
 
 ## Notes
 
