@@ -1,1 +1,153 @@
 @import "tailwindcss";
+
+/*
+ * Space palette. Deep navy canvas, starlight ink, violet and blue accents.
+ * Every colour is a named role, so nothing in the components carries a raw hex.
+ */
+:root {
+  color-scheme: dark;
+
+  --base: #050713;
+  --base-2: #080d1f;
+  --veil: rgba(5, 7, 19, 0.74);
+
+  --line: rgba(141, 162, 224, 0.16);
+  --line-strong: rgba(141, 162, 224, 0.32);
+
+  --ink: #eef1ff;
+  --ink-2: #bcc7ea;
+  --ink-3: #7f8bb7;
+
+  --accent: #8b7bff;
+  --accent-2: #6ea8ff;
+  --cyan: #3fe3c4;
+  --amber: #ffc46b;
+  --rose: #ff6b8a;
+  --grey: #6b7597;
+
+  --sev-real: #ff6b8a;
+  --sev-rounding: #ffc46b;
+  --sev-none: #6b7597;
+}
+
+@theme inline {
+  --color-base: var(--base);
+  --color-base-2: var(--base-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-cyan: var(--cyan);
+  --color-amber: var(--amber);
+  --color-rose: var(--rose);
+  --color-grey: var(--grey);
+  --color-sev-real: var(--sev-real);
+  --color-sev-rounding: var(--sev-rounding);
+  --color-sev-none: var(--sev-none);
+
+  /* Legacy names kept as space-flavoured aliases so older sections stay legible. */
+  --color-surface: #0a1024;
+  --color-surface-2: #0d1430;
+  --color-surface-3: #121a3c;
+  --color-accent-soft: #a99cff;
+  --color-blue: #6ea8ff;
+  --color-red: #ff6b8a;
+  --color-green: #3fe3c4;
+
+  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui,
+    sans-serif;
+  --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Figures line up everywhere, in a table and in prose. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.label {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Section heading: display face, big, tight. */
+.h-sec {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* Long-form copy sits on a veil so the moving background never fights it. */
+.veil {
+  background: var(--veil);
+}
+
+/* A lighter veil for the dense table: readable rows, tunnel still visible. */
+.veil-light {
+  background: rgba(5, 7, 19, 0.55);
+}
+
+.section-line {
+  border-top: 1px solid var(--line);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--ink);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+button:not(:disabled),
+[role="button"],
+select,
+summary,
+label:has(input[type="checkbox"]),
+input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
