@@ -9,6 +9,7 @@ Live scan, no database, every figure traceable to a field in a real API response
 - The rank of every coin in the top 500 under each of the four caps CMC itself defines, and the places the self-reported figure is worth.
 - Per coin: displayed cap, reported cap, the ratio, the places moved, and the unbacked part of the displayed number.
 - Contradiction audit: reported supply above the coin's own max or total supply, flagged as data errors rather than signals, with rounding level breaches separated from real ones.
+- Rank order audit: rows where the rank field disagrees with the cap order it is supposed to express, which contradicts the record with no supply comparison needed.
 - Rank cost curve: the measured USD needed to gain one rank place, per depth band.
 - Anomalies: a modified Z score over log ratios plus each coin's residual against the market's rank-size power law.
 - Coins that report nothing (`null`), shown as "no report on record" instead of an invented gap.
@@ -51,6 +52,9 @@ What that capture already shows, before any UI exists:
 | Displayed cap above the project figure | 32.0B USD across 169 coins |
 | Reported supply above a supply ceiling | 19 real breaches, 22 rounding level |
 | CMC's own supply above max supply | 1 coin, SNX at 1.4 percent |
+| Reported figure off by a factor of two or more | 56 coins |
+| Reported supplies too large for the number format | 2, skipped from the digit disclosure |
+| Rank field against the cap order it expresses | 382 rows, worst BTW, rank 201 with a 9.28B USD cap while 190 coins ranked above it show less |
 | Rank cost, ranks 1 to 10 | 10,201 M USD per place |
 | Rank cost, ranks 250 to 500 | 0.10 M USD per place |
 
@@ -70,9 +74,18 @@ Capture a fresh response from the API (spends 2 credits):
 node scripts/capture.mjs 500
 ```
 
+## The engine
+
+Eight layers, deterministic and pure: the four arithmetic identities, the rank matrix under each cap basis, rank distance between the two books (Spearman footrule and Kendall tau-b on midranks), the empirical rank cost curve and its power law fit, modified Z scores over the log ratios and residuals, sensitivity bands that perturb every reported supply by 1, 5 and 10 percent, segment splits by tag, turnover and venue count, and a trailing zero disclosure for report quality. No clock, no network, no randomness: the same response always produces the same result.
+
+```bash
+npm test        # 20 tests against the committed capture
+npm run typecheck
+```
+
 ## Status
 
-Step 1 of the dev flow is complete: the data contract is locked against a real capture and against CMC's published definitions, with every metric defined and the fixture committed. Next is Step 2, the engine and its tests, then the live route, the UI and the deployment.
+Steps 1 and 2 of the dev flow are complete. The data contract is locked against a real capture and against CMC's published definitions, and the engine is implemented and tested: 20 tests pass against the committed response, covering all four identities, the rank matrix, the contradictions, the cost curve, the power law, the anomaly scores, the sensitivity bands, the three segment families, the roundness bounds and determinism. Next is Step 3, the live route and the UI.
 
 ## Notes
 

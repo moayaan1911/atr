@@ -55,6 +55,8 @@ CMC's supply methodology page defines four different market caps for the same as
 | **Circulating Market Cap** = public float x price | CMC supply methodology, and the cap CMC actually ranks by | `quote.USD.market_cap` equals `circulating_supply x price` on 500 of 500 |
 | Self-reported figure | CMC self-reporting dashboard policy | `self_reported_market_cap` equals `self_reported_circulating_supply x price` on 330 of 330 |
 
+The two caps CMC derives from a rounded input are checked at a relative tolerance of 1e-4, because the supply they multiply is rounded in the response; the worst measured deviation is 1.4e-5. The two caps shown side by side are checked at 1e-6 and hold exactly.
+
 The policy sentence that this whole project rests on, from the same page: a project's self-reported circulating supply is displayed "alongside the CMC-verified CS ... irrespective of the methodology used) **without any ranking implications**". The same page states that coins are ranked by Circulating Market Cap and that the aspiration is to "mitigate rank manipulation", that many actors have every incentive to inflate their figure, and that a project attempting to inflate supply "will be permanently disqualified from the rankings".
 
 ## 4. The locked metrics
@@ -70,13 +72,19 @@ The policy sentence that this whole project rests on, from the same page: a proj
 
 **Contradiction audit, arithmetic only.** Reported supply above `max_supply`, reported supply above `total_supply`, and CMC's own `circulating_supply` above `max_supply`. A breach below 0.01 percent is classified as a rounding artifact, not a violation, so the audit never cries wolf.
 
+**Rank field against cap order.** The response arrives ordered by `cmc_rank` and carries the cap that rank is supposed to express, so caps should fall as the rank rises. Where they do not, the record contradicts itself with no supply comparison needed at all. The capture holds 382 such rows, 47 direct inversions, and one outsized case: BTW is ranked 201 with a displayed cap of 9.28B USD while 190 coins ranked above it display less, sitting between two coins near 50M USD.
+
 **Rank cost curve.** The USD needed to gain one rank place, measured from the empirical cap density per depth band, and analytically from the power law in section 5.
 
-**Anomaly scores.** Modified Z score, `0.6745 x (x - median) / MAD`, over `log10(claim_ratio)` with a flag beyond 3.5, plus each coin's residual against the market's rank-size power law. No hand typed ratio threshold is used in v0.
+**Anomaly scores.** Modified Z score, `0.6745 x (x - median) / MAD`, over `log10(claim_ratio)`, plus each coin's residual against the market's rank-size power law. The ratio distribution is extremely tight, so the usual 3.5 cut off flags 134 of the 330 reporting coins, which is a density statement rather than an outlier list. The UI therefore treats a disagreement of a factor of two or worse, 56 coins in the capture, as the headline anomaly class and shows the Z score as a continuous measure. No hand typed ratio threshold is used for the scores themselves.
 
 **Sensitivity bands.** Reported supplies perturbed by plus and minus 1, 5 and 10 percent, then ranks recomputed, so every headline number carries a measured tolerance. No bootstrap interval is published over point estimates.
 
-**Manufacturing quality flag.** Trailing zero density of reported supplies, reported as a disclosure about the quality of the figure. Published guidance on digit analysis is explicit that rounding alone creates departures without fabrication, so this is never presented as an accusation.
+**Conditioning.** Three segment families, so every headline number can be read per slice instead of as one average: stablecoin against the rest by CMC `tags`, turnover bands (`quote.USD.volume_24h` over market cap: 10 percent or more, 1 to 10, under 1), and venue depth (`num_market_pairs`: under 25, 25 to 199, 200 or more). Each segment reports coins, report coverage, movers, unbacked USD and the median ratio, which is where the interesting split shows up: the thin-venue coins report a different figure from the broad ones.
+
+**Manufacturing quality flag.** Trailing zero density of reported supplies, reported as a disclosure about the quality of the figure. Published guidance on digit analysis is explicit that rounding alone creates departures without fabrication, so this is never presented as an accusation. A reported supply above `Number.MAX_SAFE_INTEGER` cannot survive JSON parsing intact, so its trailing digits belong to the number format rather than to the figure the project published: those are skipped and counted, 328 scored and 2 skipped in this capture.
+
+**Cap labelling.** Each of the four bases carries its CMC definition and the exact field path that produces it, held in the engine rather than in a component, so every number the UI prints can name its own source.
 
 ## 5. What the capture actually shows
 
@@ -92,17 +100,19 @@ The policy sentence that this whole project rests on, from the same page: a proj
 | Project figure exceeds displayed | 92 coins |
 | Reported supply above a supply ceiling | 19 real breaches, 22 rounding level breaches |
 | CMC's own supply above max supply | 1 (SNX, 1.4 percent) |
+| Reported figure disagrees by a factor of two or more | 56 coins |
+| Rank field against the cap order it expresses | 382 rows, 47 direct inversions, worst BTW, rank 201 with a 9.28B USD cap |
 
 Rank cost curve, measured on the capture, median USD needed per rank place:
 
 | Depth band | USD per place |
 | Ranks 1 to 10 | 10,201 M |
-| Ranks 10 to 50 | 118 M |
+| Ranks 10 to 50 | 96 M |
 | Ranks 50 to 100 | 10.8 M |
-| Ranks 100 to 250 | 0.78 M |
+| Ranks 100 to 250 | 0.77 M |
 | Ranks 250 to 500 | 0.10 M |
 
-Rank-size power law over the 500 displayed caps: `log(cap) = 26.826 - 1.592 x log(rank)`, R squared 0.8754. The exponent is steeper than classic Zipf, which is itself a reportable finding, and the fit gives both an analytic cost per place and a residual per coin for anomaly detection.
+Rank-size power law over the 500 displayed caps, ordered by size: `log(cap) = 27.382 - 1.698 x log(position)`, R squared 0.9964. The exponent is steeper than classic Zipf, which is itself a reportable finding, and the fit gives both an analytic cost per place and a residual per coin for anomaly detection. Fitting against `cmc_rank` instead of the size order gives a shallower 1.592 with R squared 0.8754, and the gap between the two fits is itself the rank-versus-cap disagreement measured above.
 
 Real contradiction breaches, worst first, as a percentage by which the reported supply exceeds the ceiling:
 
