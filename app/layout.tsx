@@ -6,6 +6,8 @@ import {
   Playfair_Display,
   Space_Grotesk,
 } from "next/font/google";
+import Nav from "@/components/nav";
+import PortalBackground from "@/components/portal-background";
 import { SITE, siteUrl } from "@/lib/seo";
 
 import "./globals.css";
@@ -96,7 +98,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${hero.variable} ${display.variable} ${body.variable} ${mono.variable} ${tagline.variable}`}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <PortalBackground />
+        <Nav />
+        {children}
+      </body>
     </html>
   );
 }

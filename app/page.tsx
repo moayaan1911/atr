@@ -2,8 +2,6 @@ import { Suspense } from "react";
 
 import Banner from "@/components/banner";
 import HeroStats, { TerminalFrame } from "@/components/hero-stats";
-import PortalBackground from "@/components/portal-background";
-import Questions from "@/components/questions";
 import Report from "@/components/report";
 import StructuredData from "@/components/structured-data";
 
@@ -34,8 +32,6 @@ function ScanPending() {
 export default function Page() {
   return (
     <>
-      <PortalBackground />
-
       <main className="relative">
         <Banner>
           <Suspense fallback={<StatsPending />}>
@@ -46,8 +42,6 @@ export default function Page() {
         <Suspense fallback={<ScanPending />}>
           <Report />
         </Suspense>
-
-        <Questions />
       </main>
 
       <StructuredData />

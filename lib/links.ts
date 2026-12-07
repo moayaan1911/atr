@@ -7,6 +7,12 @@
  * themselves. Nothing else in the app should spell a URL out by hand.
  */
 
+/** The repository, so the source is one click from every page. */
+export const GITHUB_REPO = "https://github.com/moayaan1911/atr";
+
+/** The person who wrote it, which the navigation calls Dev. */
+export const AUTHOR_SITE = "https://moayaan.com";
+
 /** The endpoint this tool audits, exactly as the reference names it. */
 export const CMC_LISTINGS =
   "https://pro-api.coinmarketcap.com/v1/cryptocurrency/listings/latest";

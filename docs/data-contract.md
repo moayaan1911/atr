@@ -98,7 +98,7 @@ The policy sentence that this whole project rests on, from the same page: a proj
 | Coins in the top 50 that would climb | 3 |
 | Displayed exceeds the project figure | 169 coins, 32.0B USD in total |
 | Project figure exceeds displayed | 92 coins |
-| Reported supply above a supply ceiling | 19 real breaches, 22 rounding level breaches |
+| Reported supply above a supply ceiling | 42 in total: 20 real breaches, 22 rounding level breaches |
 | CMC's own supply above max supply | 1 (SNX, 1.4 percent) |
 | Reported figure disagrees by a factor of two or more | 56 coins |
 | Rank field against the cap order it expresses | 382 rows, 47 direct inversions, worst BTW, rank 201 with a 9.28B USD cap |

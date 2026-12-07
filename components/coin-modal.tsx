@@ -55,11 +55,20 @@ export default function CoinModal({
 
   const coinId = row?.id ?? null;
 
+  // The reset happens during render rather than at the top of the effect below.
+  // An effect that sets state on every run is a cascade, and the coin that is
+  // about to be shown is already known before the fetch starts.
+  const [shownId, setShownId] = useState<number | null>(null);
+
+  if (shownId !== coinId) {
+    setShownId(coinId);
+    setMeta(null);
+    setStatus("loading");
+  }
+
   useEffect(() => {
     if (coinId === null) return;
     const controller = new AbortController();
-    setMeta(null);
-    setStatus("loading");
 
     fetch(`/api/coin/${coinId}`, { signal: controller.signal })
       .then((response) => response.json())

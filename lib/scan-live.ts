@@ -372,7 +372,13 @@ function deadlineFailure(): ScanFailure {
  */
 function networkFailure(error: unknown): ScanFailure {
   const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown cause";
-  console.error(`The scan could not be sent: ${reason}`);
+
+  // A prerender closes its own fetch once the shell is done, and that arrives here
+  // as an abort. Nothing failed and nothing was spent, so it does not get an error
+  // line in a build log that a reader would reasonably read as a broken build.
+  if (!reason.toLowerCase().includes("prerender")) {
+    console.error(`The scan could not be sent: ${reason}`);
+  }
 
   return {
     kind: "network",

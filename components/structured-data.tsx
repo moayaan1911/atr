@@ -1,4 +1,4 @@
-import { FAQ } from "@/lib/faq";
+import JsonLd from "@/components/json-ld";
 import { SITE, siteUrl } from "@/lib/seo";
 
 /**
@@ -57,16 +57,6 @@ function buildGraph() {
         url: SITE.author.url,
         sameAs: [...SITE.author.sameAs],
       },
-      {
-        "@type": "FAQPage",
-        "@id": `${origin}/#questions`,
-        isPartOf: { "@id": `${origin}/#website` },
-        mainEntity: FAQ.map((item) => ({
-          "@type": "Question",
-          name: item.question,
-          acceptedAnswer: { "@type": "Answer", text: item.answer },
-        })),
-      },
     ],
   };
 }
@@ -77,7 +67,5 @@ function buildGraph() {
  * @returns A script element carrying JSON-LD.
  */
 export default function StructuredData() {
-  const json = JSON.stringify(buildGraph()).replace(/</g, "\\u003c");
-
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+  return <JsonLd data={buildGraph()} />;
 }

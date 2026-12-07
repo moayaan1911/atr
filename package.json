@@ -2,12 +2,13 @@
   "name": "audit-the-rank",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test test/audit.test.ts test/scan-cache.test.ts",
+    "test": "node --test test/audit.test.ts test/scan-cache.test.ts test/meta-cache.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

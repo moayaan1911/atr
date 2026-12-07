@@ -91,7 +91,7 @@ export default function RankTable({
           <div>
             <h2 className="h-sec text-ink">Every coin, all four caps</h2>
             <p className="mt-3 max-w-[56ch] text-[16px] leading-relaxed text-ink-2 lg:max-w-none">
-              Sort the table on any cap. The claim column is the project's own
+              Sort the table on any cap. The claim column is the project&apos;s own
               figure divided by the cap the exchange shows.
             </p>
           </div>

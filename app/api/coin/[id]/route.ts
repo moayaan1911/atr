@@ -6,7 +6,7 @@
  * answers error 1022 (anonymous access limit) once that is spent, which in
  * practice is after a handful of coins from one address, so most of a table
  * opened quickly came back with no metadata at all. The keyed endpoint costs one
- * credit per call, is held for two hours by the framework cache, and answers
+ * credit per call, is held in the server process for two hours, and answers
  * reliably.
  */
 
@@ -17,6 +17,7 @@ import {
   takeMetaCall,
 } from "@/lib/limits";
 import { CMC_INFO } from "@/lib/links";
+import { holdMetaCache, readMetaCache } from "@/lib/meta-cache";
 
 interface CmcInfo {
   id: number;
@@ -57,10 +58,8 @@ async function readMetadata(numeric: number, key: string): Promise<MetadataOutco
   const deadline = AbortSignal.timeout(METADATA_TIMEOUT_MS);
 
   try {
-    // Metadata barely moves, so it is held for the same two hours as the scan.
     const response = await fetch(`${CMC_INFO}?id=${numeric}`, {
       headers: { accept: "application/json", "X-CMC_PRO_API_KEY": key },
-      next: { revalidate: 7200 },
       signal: deadline,
     });
 
@@ -127,6 +126,11 @@ export async function GET(
     return Response.json({ error: "a numeric coin id is required" }, { status: 400 });
   }
 
+  // A held answer costs no upstream credit, so it costs the caller nothing and is
+  // served before any allowance is touched.
+  const stored = readMetaCache(numeric);
+  if (stored !== null) return Response.json(stored);
+
   // One bucket covers both concerns here: a call costs one credit and one slot,
   // so a caller that walks the id space is bounded by the same counter that bounds
   // what the walking costs.
@@ -154,6 +158,8 @@ export async function GET(
     giveBackMetaCall(caller);
     return Response.json({ error: outcome.error }, { status: outcome.status });
   }
+
+  holdMetaCache(numeric, outcome.payload);
 
   return Response.json(outcome.payload);
 }
