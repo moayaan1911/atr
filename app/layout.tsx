@@ -1,6 +1,18 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import {
+  Bricolage_Grotesque,
+  Inter,
+  JetBrains_Mono,
+  Space_Grotesk,
+} from "next/font/google";
 import "./globals.css";
+
+const hero = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
 
 const display = Space_Grotesk({
   subsets: ["latin"],
@@ -25,14 +37,14 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Audit the Rank",
   description:
-    "What the CoinMarketCap ranking would look like if the self reported supply carried ranking implications, measured on one live top 500 response.",
+    "The finality of coin ranks. Four market caps per coin, the rank each one implies, and the contradictions inside the CoinMarketCap record, measured on a live top 500 response.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${hero.variable} ${display.variable} ${body.variable} ${mono.variable}`}
     >
       <body className="min-h-screen antialiased">{children}</body>
     </html>

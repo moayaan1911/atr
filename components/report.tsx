@@ -1,27 +1,15 @@
 /**
  * The live report.
  *
- * Scans the listings endpoint on every request, then renders the evidence
- * strip, the headline band, the workspace and the cost curve. When the scan
- * cannot produce a report, it renders the reason instead of an empty page.
+ * Scans the listings endpoint on every request, then renders the headline
+ * band, the workspace and the cost curve. When the scan cannot produce a
+ * report, it renders the reason instead of an empty page.
  */
 
 import CostCurve from "@/components/cost-curve";
-import HeadlineBand from "@/components/headline-band";
 import Workspace from "@/components/workspace";
 import { count } from "@/lib/format";
 import { scanLive, type ScanFailure } from "@/lib/scan-live";
-
-/**
- * Renders a capture timestamp for the evidence strip.
- * @param value ISO timestamp from the API status block.
- * @returns A readable UTC stamp, or the raw value when it cannot be parsed.
- */
-function stamp(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return `${parsed.toISOString().slice(0, 19).replace("T", " ")} UTC`;
-}
 
 /**
  * What the page shows when the scan produced no report, naming the cause.
@@ -107,31 +95,8 @@ export default async function Report() {
     },
   ];
 
-  const evidenceFields = [
-    { label: "captured", value: stamp(evidence.capturedAt) },
-    { label: "endpoint", value: "/v1/cryptocurrency/listings/latest" },
-    { label: "rows", value: count(evidence.scanned) },
-    { label: "credits", value: count(evidence.credits) },
-    { label: "upstream", value: `${count(evidence.upstreamMs)} ms` },
-    { label: "engine", value: `${count(evidence.engineMs)} ms` },
-  ];
-
   return (
     <>
-      <section className="section-line">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-baseline gap-x-10 gap-y-3 px-5 py-5 sm:px-8">
-          <span className="label">live response</span>
-          {evidenceFields.map((field) => (
-            <span key={field.label} className="flex items-baseline gap-2 text-[13px]">
-              <span className="text-ink-3">{field.label}</span>
-              <span className="num text-ink-2">{field.value}</span>
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <HeadlineBand summary={summary} />
-
       <Workspace
         rows={result.rows}
         contradictions={result.contradictions}
@@ -144,7 +109,7 @@ export default async function Report() {
         costPerPlace={summary.costPerPlace}
       />
 
-      <section className="section-line">
+      <section>
         <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
           <h2 className="h-sec text-ink">How the numbers are made</h2>
           <p className="mt-3 max-w-[56ch] text-[16px] leading-relaxed text-ink-2">

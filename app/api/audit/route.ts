@@ -1,9 +1,10 @@
 /**
  * The live scan, served over HTTP.
  *
- * The key stays on the server, the answer is never cached so the capture
- * timestamp cannot freeze, and a refusal answers with the upstream status, the
- * CMC error code and a readable reason instead of an empty body.
+ * The key stays on the server, a completed scan is held in the process for
+ * CACHE_TTL_MS so reloads do not keep spending credits, and a refusal answers
+ * with the upstream status, the CMC error code and a readable reason instead of
+ * an empty body.
  */
 
 import {
@@ -31,6 +32,17 @@ function readInteger(value: string | null, fallback: number): number | null {
 }
 
 /**
+ * Reads a boolean flag from a query parameter.
+ * @param value Raw parameter value, or null when it was not sent.
+ * @returns True when the parameter is present and not an explicit false.
+ */
+function readFlag(value: string | null): boolean {
+  if (value === null) return false;
+  const normalised = value.trim().toLowerCase();
+  return normalised.length > 0 && normalised !== "0" && normalised !== "false";
+}
+
+/**
  * Answers with a failure body and the status it belongs to.
  * @param failure Failure to serialise.
  * @returns A JSON response carrying the failure.
@@ -41,7 +53,7 @@ function refuse(failure: ScanFailure): Response {
 
 /**
  * Scans the top of the market and returns the audit as JSON.
- * @param request Incoming request. Accepts limit and start as query parameters.
+ * @param request Incoming request. Accepts limit, start and refresh as query parameters.
  * @returns The report with its evidence, or the reason it could not be produced.
  */
 export async function GET(request: Request) {
@@ -71,7 +83,8 @@ export async function GET(request: Request) {
     });
   }
 
-  const outcome = await scanLive(limit, start);
+  const refresh = readFlag(url.searchParams.get("refresh"));
+  const outcome = await scanLive(limit, start, refresh);
 
   if (!outcome.ok) return refuse(outcome.failure);
 

@@ -1,5 +1,7 @@
 # Audit the Rank
 
+**The FINALITY of Coin Ranks**
+
 CoinMarketCap defines four market caps for the same coin, and its own methodology names all four: the circulating cap it ranks by, Minted Market Cap, Fully Diluted Valuation, and the figure the project reports about itself. That same methodology says a self-reported supply is displayed alongside the verified one "without any ranking implications". Audit the Rank measures what the ranking would look like if it did, and audits the contradictions inside the record itself.
 
 Live scan, no database, every figure traceable to a field in a real API response. Built for the Build with CMC API Hackathon, Markets and Trading Tools track.
@@ -68,7 +70,7 @@ npm install
 npm run dev
 ```
 
-The same report is served as JSON, for anything that wants the numbers without the page: `GET /api/audit?limit=500&start=1`.
+The same report is served as JSON, for anything that wants the numbers without the page: `GET /api/audit?limit=500&start=1`. Add `&refresh=1` to bypass the 120 minute hold.
 
 Capture a fresh response from the API (spends 2 credits):
 
@@ -87,9 +89,9 @@ npm run typecheck
 
 ## Status
 
-Steps 1 to 3 of the dev flow are complete. The data contract is locked against a real capture and against CMC's published definitions, the engine is implemented and tested, 20 tests pass against the committed response, and the page runs on a live scan.
+Steps 1 to 3 of the dev flow are complete. The data contract is locked against a real capture and against CMC's published definitions, the engine is implemented and tested, 20 tests pass against the committed response, and the page serves a real scan, held in the process for 120 minutes.
 
-The scan lives in `lib/scan-live.ts` and is served two ways: the report calls it directly on every request, and `GET /api/audit` returns the same report as JSON. A refused call answers with the upstream HTTP status, the CMC error code and a readable reason, so a bad key, a spent minute limit, a spent monthly credit limit, a timeout, an unreachable host or an unexpected payload shape each render as a named failure instead of a blank page. Nothing on the scan path is cached, because a frozen capture timestamp would be a false claim of freshness.
+The scan lives in `lib/scan-live.ts` and is served two ways: the report calls it directly on every request, and `GET /api/audit` returns the same report as JSON. A refused call answers with the upstream HTTP status, the CMC error code and a readable reason, so a bad key, a spent minute limit, a spent monthly credit limit, a timeout, an unreachable host or an unexpected payload shape each render as a named failure instead of a blank page. A completed scan is held in the server process for 120 minutes, keyed by page size and offset, so reloading the page does not spend credits again. A top 500 scan costs 2 credits and Basic carries 15,000 a month. A held answer is never dressed up as a fresh one: the evidence strip reads `cached response` with the age of the capture, or `live response` when the numbers were fetched for that request. `?refresh=1` ignores the hold and scans again, which is how the freshness of the live path gets demonstrated. Failures are never held. The hold lives in the process, so on a serverless host each instance keeps its own and a cold start scans again.
 
 Next is a review round on the built app, then deployment, the demo video, the X post and the submission.
 

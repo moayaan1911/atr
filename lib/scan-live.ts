@@ -24,6 +24,32 @@ export const MAX_LIMIT = 5000;
 /** Wall clock budget for one upstream call. The capture answered in 51 ms. */
 export const SCAN_TIMEOUT_MS = 12_000;
 
+/** How long a completed scan is held before the next request scans again. */
+export const CACHE_TTL_MS = 120 * 60 * 1000;
+
+/**
+ * Completed scans, keyed by the page they were taken for. Held in the server
+ * process, so a reload inside the window reuses the answer instead of spending
+ * credits again. Each server instance keeps its own map.
+ */
+const held = new Map<string, { storedAt: number; report: LiveReport }>();
+
+/**
+ * Scans already on the wire, keyed the same way. Two sections of the page ask
+ * for the same report at the same moment, and both should wait on one call.
+ */
+const inflight = new Map<string, Promise<ScanOutcome>>();
+
+/**
+ * Key for one page of the scan.
+ * @param limit Rows requested.
+ * @param start Offset of the first row.
+ * @returns A key that separates one page from another.
+ */
+function cacheKey(limit: number, start: number): string {
+  return `${limit}:${start}`;
+}
+
 /** Coins returned per credit, from the published credit rule. */
 export const COINS_PER_CREDIT = 250;
 
@@ -62,6 +88,12 @@ export interface ScanEvidence {
   upstreamMs: number;
   apiMs: number;
   engineMs: number;
+  /** True when the answer came from the hold instead of a call made for this request. */
+  cached: boolean;
+  /** How long the answer has been held. Zero on a fresh scan. */
+  ageMs: number;
+  /** The window a held answer stays valid for. */
+  cacheTtlMs: number;
 }
 
 /** A completed scan, with the report and the evidence for it. */
@@ -286,14 +318,58 @@ function firstMissingField(payload: unknown): string | null {
 }
 
 /**
- * Scans the listings endpoint once and audits the response.
+ * Scans the listings endpoint once and audits the response, reusing a recent
+ * answer while its window is still open.
  * @param limit Rows to request, clamped by the caller against MAX_LIMIT.
  * @param start Offset of the first row.
+ * @param refresh When true, ignores the hold and scans again.
  * @returns The report with its evidence, or the reason no report could be made.
  */
 export async function scanLive(
   limit: number = DEFAULT_LIMIT,
-  start: number = 1
+  start: number = 1,
+  refresh: boolean = false
+): Promise<ScanOutcome> {
+  const slot = cacheKey(limit, start);
+  const entry = held.get(slot);
+
+  if (!refresh && entry !== undefined) {
+    const ageMs = performance.now() - entry.storedAt;
+    if (ageMs < CACHE_TTL_MS) {
+      return {
+        ok: true,
+        report: {
+          result: entry.report.result,
+          evidence: { ...entry.report.evidence, cached: true, ageMs },
+        },
+      };
+    }
+    held.delete(slot);
+  }
+
+  const already = inflight.get(slot);
+  if (!refresh && already !== undefined) return already;
+
+  const run = scan(limit, start, slot);
+  inflight.set(slot, run);
+  try {
+    return await run;
+  } finally {
+    inflight.delete(slot);
+  }
+}
+
+/**
+ * Performs one upstream call, audits it and files the answer in the hold.
+ * @param limit Rows to request, clamped by the caller against MAX_LIMIT.
+ * @param start Offset of the first row.
+ * @param slot Hold key for this page.
+ * @returns The report with its evidence, or the reason no report could be made.
+ */
+async function scan(
+  limit: number,
+  start: number,
+  slot: string
 ): Promise<ScanOutcome> {
   const key = process.env.CMC_API_KEY;
 
@@ -393,22 +469,26 @@ export async function scanLive(
   const result = audit(payload as CmcListingsResponse);
   const engineMs = Math.round(performance.now() - engineStarted);
 
-  return {
-    ok: true,
-    report: {
-      result,
-      evidence: {
-        endpoint: SCAN_ENDPOINT,
-        requestUrl,
-        limit,
-        start,
-        capturedAt: result.meta.timestamp,
-        credits: result.meta.creditCount,
-        scanned: result.meta.scanned,
-        upstreamMs: result.meta.elapsedMs,
-        apiMs,
-        engineMs,
-      },
+  const report: LiveReport = {
+    result,
+    evidence: {
+      endpoint: SCAN_ENDPOINT,
+      requestUrl,
+      limit,
+      start,
+      capturedAt: result.meta.timestamp,
+      credits: result.meta.creditCount,
+      scanned: result.meta.scanned,
+      upstreamMs: result.meta.elapsedMs,
+      apiMs,
+      engineMs,
+      cached: false,
+      ageMs: 0,
+      cacheTtlMs: CACHE_TTL_MS,
     },
   };
+
+  held.set(slot, { storedAt: performance.now(), report });
+
+  return { ok: true, report };
 }

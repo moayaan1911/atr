@@ -40,9 +40,10 @@ export async function GET(
   }
 
   try {
+    // Metadata barely moves, so it is held for the same two hours as the scan.
     const response = await fetch(`${KEYLESS}?id=${numeric}`, {
       headers: { accept: "application/json" },
-      next: { revalidate: 3600 },
+      next: { revalidate: 7200 },
     });
 
     if (!response.ok) {

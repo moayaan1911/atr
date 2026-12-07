@@ -14,12 +14,6 @@ export function usd(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-/** Exact USD with separators, for the drawer. */
-export function usdExact(value: number): string {
-  if (!Number.isFinite(value)) return "n/a";
-  return `$${Math.round(value).toLocaleString("en-US")}`;
-}
-
 /** Integer with separators. */
 export function count(value: number): string {
   return Math.round(value).toLocaleString("en-US");

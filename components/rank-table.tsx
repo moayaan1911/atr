@@ -84,12 +84,12 @@ export default function RankTable({
   const cellY = density === "compact" ? "py-2" : "py-3.5";
 
   return (
-    <section id="table" className="veil-light section-line">
+    <section id="table" className="veil-light">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <h2 className="h-sec text-ink">Every coin, all four caps</h2>
-            <p className="mt-3 max-w-[56ch] text-[16px] leading-relaxed text-ink-2">
+            <p className="mt-3 max-w-[56ch] text-[16px] leading-relaxed text-ink-2 lg:max-w-none">
               Sort the table on any cap. The claim column is the project's own
               figure divided by the cap the exchange shows.
             </p>
@@ -212,7 +212,7 @@ export default function RankTable({
                   <tr
                     key={row.id}
                     onClick={() => onSelect(row)}
-                    className={`border-b border-line/50 transition-colors ${
+                    className={`cursor-pointer border-b border-line/50 transition-colors ${
                       isSelected ? "bg-accent/10" : "hover:bg-ink/6"
                     }`}
                   >

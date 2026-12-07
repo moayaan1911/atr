@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Contradiction } from "@/lib/l1-invariants";
 import type { CoinRow } from "@/lib/types";
@@ -19,6 +19,7 @@ interface Stage {
   key: StageKey;
   label: string;
   note: string;
+  short: string;
   total: number;
   tone: string;
 }
@@ -38,6 +39,18 @@ export default function Funnel({
   onSelect: (row: CoinRow) => void;
 }) {
   const [activeKey, setActiveKey] = useState<StageKey>("ceiling");
+  const [boxWidth, setBoxWidth] = useState(0);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const element = boardRef.current;
+    if (element === null) return;
+    const measure = () => setBoxWidth(Math.round(element.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const ceilingIds = useMemo(
     () => new Set(contradictions.map((entry) => entry.id)),
@@ -58,6 +71,7 @@ export default function Funnel({
         key: "scanned",
         label: "Coins scanned",
         note: "everything in the top 500 response",
+        short: "the whole response",
         total: rows.length,
         tone: "var(--ink-2)",
       },
@@ -65,6 +79,7 @@ export default function Funnel({
         key: "report",
         label: "Report a figure",
         note: "the project published a supply of its own",
+        short: "published a supply",
         total: reporting.length,
         tone: "var(--accent-2)",
       },
@@ -72,6 +87,7 @@ export default function Funnel({
         key: "move",
         label: "Would change rank",
         note: "their position moves on their own claim",
+        short: "rank shifts on it",
         total: moving.length,
         tone: "var(--accent)",
       },
@@ -79,6 +95,7 @@ export default function Funnel({
         key: "d2",
         label: "Disagree by 2x or more",
         note: "the claim differs from the displayed cap by a factor of two",
+        short: "differs 2x or more",
         total: disagree.length,
         tone: "var(--amber)",
       },
@@ -86,6 +103,7 @@ export default function Funnel({
         key: "ceiling",
         label: "Breach a supply ceiling",
         note: "reported supply above its own max or total supply",
+        short: "above its own ceiling",
         total: breaching.length,
         tone: "var(--rose)",
       },
@@ -93,7 +111,20 @@ export default function Funnel({
   }, [rows, ceilingIds]);
 
   const maxTotal = Math.max(...stages.map((stage) => stage.total), 1);
-  const widthFor = (total: number) => MINX + (total / maxTotal) * (MAXX - MINX);
+
+  // The board is measured rather than scaled, so on a phone the labels keep the
+  // size they were set in instead of shrinking along with the drawing.
+  const boardWidth = boxWidth > 0 ? boxWidth : WIDTH;
+  const narrow = boardWidth < 560;
+  const centre = narrow ? Math.max(44, Math.round(boardWidth * 0.2)) : CX;
+  const widest = narrow ? Math.max(46, Math.round(boardWidth * 0.26)) : MAXX;
+  const narrowest = narrow ? Math.max(16, Math.round(widest * 0.3)) : MINX;
+  const figureSize = narrow ? 17 : 20;
+  const labelSize = narrow ? 13 : 15;
+  const noteSize = narrow ? 11.5 : 12.5;
+
+  const widthFor = (total: number) =>
+    narrowest + (total / maxTotal) * (widest - narrowest);
 
   const activeStage =
     stages.find((stage) => stage.key === activeKey) ?? stages[0];
@@ -149,9 +180,10 @@ export default function Funnel({
           </div>
         </div>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,660px)_minmax(0,1fr)]">
-          <svg
-            viewBox={`0 0 ${WIDTH} ${height}`}
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,660px)_minmax(0,1fr)]">
+          <div ref={boardRef} className="min-w-0">
+            <svg
+            viewBox={`0 0 ${boardWidth} ${height}`}
             className="h-auto w-full"
             role="img"
             aria-label="Funnel from coins scanned down to the coins that breach a supply ceiling"
@@ -164,10 +196,10 @@ export default function Funnel({
                 : widthFor(stage.total) * 0.84;
               const y = index * (STAGE_H + GAP);
               const points = [
-                `${CX - topW / 2},${y}`,
-                `${CX + topW / 2},${y}`,
-                `${CX + bottomW / 2},${y + STAGE_H}`,
-                `${CX - bottomW / 2},${y + STAGE_H}`,
+                `${centre - topW / 2},${y}`,
+                `${centre + topW / 2},${y}`,
+                `${centre + bottomW / 2},${y + STAGE_H}`,
+                `${centre - bottomW / 2},${y + STAGE_H}`,
               ].join(" ");
               const isActive = stage.key === activeKey;
 
@@ -180,7 +212,7 @@ export default function Funnel({
                   <rect
                     x={0}
                     y={y - GAP / 2}
-                    width={WIDTH}
+                    width={boardWidth}
                     height={STAGE_H + GAP}
                     fill={isActive ? "rgba(139,123,255,0.08)" : "transparent"}
                   />
@@ -192,35 +224,36 @@ export default function Funnel({
                     strokeOpacity={isActive ? 0.95 : 0.4}
                   />
                   <text
-                    x={CX}
+                    x={centre}
                     y={y + STAGE_H / 2 + 7}
                     textAnchor="middle"
-                    fontSize="20"
+                    fontSize={figureSize}
                     fontFamily="var(--font-mono)"
                     fill={isActive ? "var(--ink)" : "var(--ink-2)"}
                   >
                     {count(stage.total)}
                   </text>
                   <text
-                    x={CX + topW / 2 + 18}
+                    x={centre + topW / 2 + 18}
                     y={y + STAGE_H / 2 - 3}
-                    fontSize="15"
+                    fontSize={labelSize}
                     fill={isActive ? "var(--ink)" : "var(--ink-2)"}
                   >
                     {stage.label}
                   </text>
                   <text
-                    x={CX + topW / 2 + 18}
+                    x={centre + topW / 2 + 18}
                     y={y + STAGE_H / 2 + 16}
-                    fontSize="12.5"
+                    fontSize={noteSize}
                     fill="var(--ink-3)"
                   >
-                    {stage.note}
+                    {narrow ? stage.short : stage.note}
                   </text>
                 </g>
               );
             })}
           </svg>
+          </div>
 
           <div>
             <div className="flex items-baseline justify-between border-b border-line pb-2">

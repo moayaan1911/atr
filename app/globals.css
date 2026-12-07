@@ -57,6 +57,8 @@
   --color-red: #ff6b8a;
   --color-green: #3fe3c4;
 
+  --font-hero: var(--font-bricolage), "Bricolage Grotesque", system-ui,
+    sans-serif;
   --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui,
     sans-serif;
   --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
@@ -112,6 +114,20 @@ body {
 
 .section-line {
   border-top: 1px solid var(--line);
+}
+
+/* On a phone the headings and the prose sit centred. The tables, the rows and
+   the terminal output keep their own alignment, because they are read as data. */
+@media (max-width: 1023px) {
+  main h1,
+  main section h2 {
+    text-align: center;
+  }
+
+  main section p {
+    text-align: center;
+    margin-inline: auto;
+  }
 }
 
 ::selection {

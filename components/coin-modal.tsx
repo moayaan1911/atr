@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { CapBasis, CoinRow } from "@/lib/types";
-import { count, places, ratio, usdExact } from "@/lib/format";
+import { count, places, ratio, usd } from "@/lib/format";
 
 type CapMeta = Record<
   CapBasis,
@@ -24,10 +24,20 @@ interface CoinMeta {
 
 const ORDER: CapBasis[] = ["rankable", "minted", "fullyDiluted", "selfReported"];
 
+/** One derived finding, phrased for a reader rather than for a query. */
+interface Finding {
+  text: string;
+  tone: string;
+}
+
 /**
- * The coin modal. Numbers come from the response we already hold; the logo, the
- * description and the official links are fetched from the keyless CMC metadata
- * endpoint the moment the modal opens.
+ * The coin modal. Every figure comes from the response we already hold, cut to
+ * millions and billions so a glance is enough, and the logo, the description
+ * and the links arrive from the keyless metadata endpoint when the modal opens.
+ *
+ * The panel carries itself on type and space. Nothing in here is underlined by a
+ * rule, and the read on the coin is set in the display face so it reads as the
+ * conclusion rather than as a footnote.
  */
 export default function CoinModal({
   row,
@@ -96,14 +106,40 @@ export default function CoinModal({
     meta?.reddit ? { label: "Reddit", href: meta.reddit } : null,
   ].filter((entry): entry is { label: string; href: string } => entry !== null);
 
-  const flags = [
-    !row.hasReport ? "no report on record" : null,
-    row.claimRatio !== null && row.claimRatio > 5
-      ? "claim above five times displayed"
+  const findings: Finding[] = [
+    row.rankOutOfOrder
+      ? { text: "The rank disagrees with the cap order", tone: "text-rose" }
       : null,
-    row.rankOutOfOrder ? "rank disagrees with the cap order" : null,
-    row.anomalous ? "outside the 3.5 modified Z band" : null,
-  ].filter((flag): flag is string => flag !== null);
+    row.claimRatio !== null && row.claimRatio > 5
+      ? { text: "The claim runs above five times the displayed cap", tone: "text-rose" }
+      : null,
+    row.claimRatio !== null && row.claimRatio < 0.2
+      ? { text: "The claim sits far below the displayed cap", tone: "text-accent-2" }
+      : null,
+    row.anomalous
+      ? { text: "Outside the 3.5 modified Z band", tone: "text-amber" }
+      : null,
+    row.residualAnomalous
+      ? { text: "Off the market's rank size curve", tone: "text-amber" }
+      : null,
+  ].filter((entry): entry is Finding => entry !== null);
+
+  const metrics = [
+    { label: "Claim ratio", value: ratio(row.claimRatio) },
+    { label: "Places moved", value: places(row.placesMoved) },
+    { label: "Unbacked display", value: usd(row.unbackedUsd) },
+    { label: "Claim inflation", value: usd(row.claimInflationUsd) },
+    {
+      label: "Modified Z",
+      value: row.modifiedZ === null ? "not scored" : row.modifiedZ.toFixed(2),
+    },
+    { label: "Turnover", value: `${(row.turnover24h * 100).toFixed(2)} percent` },
+    { label: "Market pairs", value: count(row.marketPairs) },
+    {
+      label: "Roundness",
+      value: row.roundness === null ? "not scored" : row.roundness.toFixed(3),
+    },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 px-0 py-0 backdrop-blur-md sm:px-6 sm:py-10">
@@ -118,34 +154,38 @@ export default function CoinModal({
         role="dialog"
         aria-modal="true"
         aria-label={`${row.symbol} evidence`}
-        className="relative z-10 w-full max-w-[880px] border border-line bg-[#080d20]/95 shadow-[0_40px_120px_rgba(0,0,0,0.6)] sm:rounded-2xl"
+        className="relative z-10 w-full max-w-[760px] bg-[#0a1022]/88 shadow-[0_40px_120px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:rounded-2xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5 sm:px-8">
+        <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-7">
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={logo}
               alt=""
               aria-hidden="true"
-              width={52}
-              height={52}
-              className="h-[52px] w-[52px] rounded-full ring-1 ring-line"
+              width={44}
+              height={44}
+              className="h-11 w-11 rounded-full"
             />
             <div>
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-display text-[24px] font-semibold leading-none text-ink">
+                <span className="font-display text-[22px] font-semibold leading-none text-ink">
                   {meta?.name ?? row.name}
                 </span>
-                <span className="num text-[15px] text-ink-3">{row.symbol}</span>
+                <span className="num text-[14px] text-ink-3">{row.symbol}</span>
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] text-ink-3">
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 text-[13px] text-ink-3">
                 <span className="num">rank {row.rank}</span>
+                <span aria-hidden="true" className="text-ink-3/50">
+                  ·
+                </span>
                 <span className="num">
                   {row.positions.rankable} to {row.positions.selfReported}
                 </span>
-                <span className="num">
-                  {places(row.placesMoved)} places
+                <span aria-hidden="true" className="text-ink-3/50">
+                  ·
                 </span>
+                <span className="num">{places(row.placesMoved)} places</span>
               </div>
             </div>
           </div>
@@ -153,128 +193,130 @@ export default function CoinModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-line px-3 py-1.5 text-[13px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+            aria-label="Close"
+            className="-mr-1.5 -mt-1.5 rounded-full p-2 text-ink-3 transition-colors hover:bg-ink/10 hover:text-ink"
           >
-            Close
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
 
-        <div className="px-6 py-6 sm:px-8">
-          <h3 className="font-display text-[13px] uppercase tracking-[0.16em] text-ink-3">
-            The four caps
-          </h3>
-          <div className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {ORDER.map((basis) => {
-              const value = row.caps[basis];
-              return (
-                <div key={basis} className="border-t border-line pt-2.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[13.5px] text-ink-3">
+        <div className="px-6 pb-7 pt-6 sm:px-7">
+          <section>
+            <h3 className="font-hero text-[12.5px] font-semibold uppercase tracking-[0.18em] text-ink-3">
+              Our read
+            </h3>
+            <div className="mt-3 flex flex-col gap-1.5">
+              {findings.length > 0 ? (
+                findings.map((finding) => (
+                  <p
+                    key={finding.text}
+                    className={`font-hero text-[19px] font-semibold leading-snug ${finding.tone}`}
+                  >
+                    {finding.text}
+                  </p>
+                ))
+              ) : (
+                <p className="font-hero text-[19px] font-semibold leading-snug text-cyan">
+                  {row.hasReport
+                    ? "Nothing in this record contradicts itself"
+                    : "No report on record, and nothing else contradicts itself"}
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="mt-7">
+            <h3 className="label">The four caps</h3>
+            <div className="mt-4 grid gap-x-8 gap-y-3.5 sm:grid-cols-2">
+              {ORDER.map((basis) => {
+                const value = row.caps[basis];
+                return (
+                  <div
+                    key={basis}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="text-[13px] text-ink-3">
                       {capMeta[basis].label}
                     </span>
-                    <span className="num text-[14.5px] text-ink">
-                      {value === null ? "not in this basis" : usdExact(value)}
+                    <span className="num text-[15px] text-ink">
+                      {value === null ? "not in this basis" : usd(value)}
                     </span>
                   </div>
-                  <p className="mt-1 text-[12px] leading-relaxed text-ink-3">
-                    {capMeta[basis].fieldPath}
-                  </p>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="mt-7">
+            <h3 className="label">What the claim is worth</h3>
+            <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3.5 sm:grid-cols-4">
+              {metrics.map((item) => (
+                <div key={item.label}>
+                  <dt className="text-[12px] text-ink-3">{item.label}</dt>
+                  <dd className="num mt-1 text-[15px] text-ink">{item.value}</dd>
                 </div>
-              );
-            })}
-          </div>
-
-          <h3 className="mt-8 font-display text-[13px] uppercase tracking-[0.16em] text-ink-3">
-            What the claim is worth
-          </h3>
-          <dl className="mt-3 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
-            {[
-              { label: "Claim ratio", value: ratio(row.claimRatio) },
-              { label: "Places moved", value: places(row.placesMoved) },
-              { label: "Unbacked display", value: usdExact(row.unbackedUsd) },
-              { label: "Claim inflation", value: usdExact(row.claimInflationUsd) },
-              {
-                label: "Modified Z",
-                value: row.modifiedZ === null ? "not scored" : row.modifiedZ.toFixed(2),
-              },
-              {
-                label: "Turnover",
-                value: `${(row.turnover24h * 100).toFixed(2)} percent`,
-              },
-              { label: "Market pairs", value: count(row.marketPairs) },
-              {
-                label: "Roundness",
-                value: row.roundness === null ? "not scored" : row.roundness.toFixed(3),
-              },
-            ].map((item) => (
-              <div key={item.label}>
-                <dt className="label">{item.label}</dt>
-                <dd className="num mt-1 text-[14px] text-ink">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {flags.length > 0 ? (
-            <div className="mt-6 flex flex-wrap gap-2">
-              {flags.map((flag) => (
-                <span
-                  key={flag}
-                  className="rounded-full border border-line px-2.5 py-1 text-[11.5px] uppercase tracking-[0.08em] text-ink-2"
-                >
-                  {flag}
-                </span>
               ))}
-            </div>
-          ) : null}
+            </dl>
+          </section>
 
-          <h3 className="mt-8 font-display text-[13px] uppercase tracking-[0.16em] text-ink-3">
-            From CoinMarketCap
-          </h3>
-          <div className="mt-3 border-t border-line pt-3">
-            {status === "loading" ? (
-              <p className="text-[14px] text-ink-3">loading metadata</p>
-            ) : status === "error" ? (
-              <p className="text-[14px] text-ink-3">
-                metadata unavailable right now, the numbers above come from the
-                listing response
-              </p>
-            ) : (
-              <>
-                <p className="max-w-[80ch] text-[14px] leading-relaxed text-ink-2">
-                  {meta?.description
-                    ? `${meta.description.slice(0, 420)}${
-                        (meta.description.length ?? 0) > 420 ? "..." : ""
-                      }`
-                    : "no description published"}
+          <section className="mt-7">
+            <h3 className="label">From CoinMarketCap</h3>
+            <div className="mt-4">
+              {status === "loading" ? (
+                <p className="text-[14px] text-ink-3">loading metadata</p>
+              ) : status === "error" ? (
+                <p className="text-[14px] text-ink-3">
+                  metadata unavailable right now, the numbers above come from the
+                  listing response
                 </p>
-                {meta?.tags && meta.tags.length > 0 ? (
-                  <p className="mt-3 text-[12.5px] text-ink-3">
-                    {meta.tags.join(" · ")}
+              ) : (
+                <>
+                  <p className="max-w-[76ch] text-[14px] leading-relaxed text-ink-2">
+                    {meta?.description
+                      ? `${meta.description.slice(0, 300)}${
+                          (meta.description.length ?? 0) > 300 ? "..." : ""
+                        }`
+                      : "no description published"}
                   </p>
-                ) : null}
-              </>
-            )}
+                  {meta?.tags && meta.tags.length > 0 ? (
+                    <p className="mt-3 text-[12.5px] text-ink-3">
+                      {meta.tags.join(" · ")}
+                    </p>
+                  ) : null}
+                </>
+              )}
 
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-              {links.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="text-[13.5px] text-accent-2 underline decoration-line underline-offset-4 hover:text-ink"
-                >
-                  {link.label}
-                </a>
-              ))}
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                {links.map((link) => (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-[13.5px] text-accent-2 transition-colors hover:text-ink"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </div>
             </div>
-          </div>
+          </section>
 
-          <details className="mt-6 border-t border-line pt-3">
+          <details className="mt-7">
             <summary className="cursor-pointer text-[13px] text-ink-3">
               raw response slice
             </summary>
-            <pre className="num mt-2 max-h-[220px] overflow-auto text-[11.5px] leading-relaxed text-ink-2">
+            <pre className="num mt-3 max-h-[220px] overflow-auto text-[11.5px] leading-relaxed text-ink-2">
               {JSON.stringify(
                 {
                   id: row.id,

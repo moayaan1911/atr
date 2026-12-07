@@ -18,7 +18,7 @@ export default function CostCurve({
   const max = Math.max(...curve.map((band) => band.medianUsd), 1);
 
   return (
-    <section className="section-line">
+    <section>
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
