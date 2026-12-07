@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import Banner from "@/components/banner";
 import HeroStats, { TerminalFrame } from "@/components/hero-stats";
 import PortalBackground from "@/components/portal-background";
+import Questions from "@/components/questions";
 import Report from "@/components/report";
+import StructuredData from "@/components/structured-data";
 
 /**
  * The hero figures land a moment after the title, so the terminal frame holds
@@ -44,7 +46,11 @@ export default function Page() {
         <Suspense fallback={<ScanPending />}>
           <Report />
         </Suspense>
+
+        <Questions />
       </main>
+
+      <StructuredData />
     </>
   );
 }

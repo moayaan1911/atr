@@ -155,17 +155,18 @@ export function buildRows(coins: CmcCoin[]): CoinRow[] {
       caps: entry,
       positions,
       placesMoved: positions.rankable - positions.selfReported,
-      claimRatio: reported === null ? null : reported / entry.rankable,
+      // A zero displayed cap leaves this ratio undefined. It becomes null rather
+      // than Infinity, so a non finite number never enters the payload, and it is
+      // guarded the same way turnover24h below is.
+      claimRatio: reported === null || entry.rankable <= 0 ? null : reported / entry.rankable,
       rankOutOfOrder: coin.cmc_rank !== positions.rankable,
       unbackedUsd: reported === null ? 0 : Math.max(entry.rankable - reported, 0),
       claimInflationUsd: reported === null ? 0 : Math.max(reported - entry.rankable, 0),
-      tags,
       stablecoin: tags.some((tag) => tag.toLowerCase() === "stablecoin"),
       turnover24h: entry.rankable > 0 ? volume / entry.rankable : 0,
       marketPairs: coin.num_market_pairs ?? 0,
       modifiedZ: null,
       anomalous: false,
-      residualZ: 0,
       residualAnomalous: false,
       roundness: null,
     };

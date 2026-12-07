@@ -7,10 +7,12 @@
  * an empty body.
  */
 
+import { callerKey } from "@/lib/limits";
 import {
   creditsFor,
   DEFAULT_LIMIT,
   MAX_LIMIT,
+  MAX_START,
   scanLive,
   type ScanFailure,
 } from "@/lib/scan-live";
@@ -18,16 +20,32 @@ import {
 /** Headers that keep every answer fresh, on success and on failure alike. */
 const FRESH = { "cache-control": "no-store" } as const;
 
+/** Longest parameter this route will read, so a huge value is refused on sight. */
+const MAX_DIGITS = 9;
+
 /**
- * Reads a positive whole number from a query parameter.
+ * Reads a query parameter that must be a plain decimal whole number.
+ *
+ * Only digits are accepted, so spellings such as `0x10`, `+5`, `1e21` and a
+ * padded value are refused rather than quietly coerced, the length is capped
+ * before any conversion, and the value is bounded above so it cannot reach the
+ * upstream query unbounded.
  * @param value Raw parameter value, or null when it was not sent.
- * @param fallback Value used when the parameter is absent.
+ * @param fallback Value used when the parameter is absent or empty.
+ * @param ceiling Largest value this parameter is allowed to carry.
  * @returns The parsed value, or null when it was sent but is unusable.
  */
-function readInteger(value: string | null, fallback: number): number | null {
-  if (value === null || value.trim().length === 0) return fallback;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1) return null;
+function readWholeNumber(
+  value: string | null,
+  fallback: number,
+  ceiling: number
+): number | null {
+  if (value === null) return fallback;
+  const text = value.trim();
+  if (text.length === 0) return fallback;
+  if (text.length > MAX_DIGITS || !/^[0-9]+$/.test(text)) return null;
+  const parsed = Number(text);
+  if (parsed < 1 || parsed > ceiling) return null;
   return parsed;
 }
 
@@ -40,6 +58,29 @@ function readFlag(value: string | null): boolean {
   if (value === null) return false;
   const normalised = value.trim().toLowerCase();
   return normalised.length > 0 && normalised !== "0" && normalised !== "false";
+}
+
+/**
+ * True when a request carries an Origin that is not this host.
+ *
+ * The reference guidance is to compare a present Origin against the target
+ * origin, and to treat an opaque `null` origin as untrusted. The whole origin is
+ * compared, scheme and port included, so an `http` page against an `https` target
+ * and a sibling port do not pass. A request with no Origin at all is a caller
+ * rather than a page, and is let through: there is no session to ride here and
+ * the credit bucket is what bounds the spend.
+ * @param request Incoming request.
+ * @returns True when another site started this request.
+ */
+function fromAnotherSite(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  if (origin === "null") return true;
+  try {
+    return new URL(origin).origin !== new URL(request.url).origin;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -57,9 +98,21 @@ function refuse(failure: ScanFailure): Response {
  * @returns The report with its evidence, or the reason it could not be produced.
  */
 export async function GET(request: Request) {
+  if (fromAnotherSite(request)) {
+    return refuse({
+      kind: "forbidden",
+      status: 403,
+      code: null,
+      title: "This route does not run for another site",
+      detail:
+        "A scan spends credits, so a page must not be able to start one on a reader's behalf. Call the route directly instead.",
+      remedy: "Call it from a script, a server or the address bar, not from another site's page.",
+    });
+  }
+
   const url = new URL(request.url);
-  const limit = readInteger(url.searchParams.get("limit"), DEFAULT_LIMIT);
-  const start = readInteger(url.searchParams.get("start"), 1);
+  const limit = readWholeNumber(url.searchParams.get("limit"), DEFAULT_LIMIT, MAX_LIMIT);
+  const start = readWholeNumber(url.searchParams.get("start"), 1, MAX_START);
 
   if (limit === null || start === null) {
     return refuse({
@@ -67,24 +120,15 @@ export async function GET(request: Request) {
       status: 400,
       code: null,
       title: "The query could not be read",
-      detail: "limit and start must be whole numbers of at least 1 when they are sent.",
+      detail:
+        "limit and start must be plain whole numbers when they are sent. " +
+        `limit accepts 1 to ${MAX_LIMIT} rows, and start accepts 1 to ${MAX_START}.`,
       remedy: `Call the route as /api/audit?limit=${DEFAULT_LIMIT}&start=1`,
     });
   }
 
-  if (limit > MAX_LIMIT) {
-    return refuse({
-      kind: "bad_request",
-      status: 400,
-      code: null,
-      title: "The page is larger than the endpoint allows",
-      detail: `limit was ${limit}, and the largest page this route forwards is ${MAX_LIMIT}.`,
-      remedy: `Ask for ${MAX_LIMIT} rows or fewer, at one credit per 250 rows.`,
-    });
-  }
-
   const refresh = readFlag(url.searchParams.get("refresh"));
-  const outcome = await scanLive(limit, start, refresh);
+  const outcome = await scanLive(limit, start, refresh, callerKey(request.headers));
 
   if (!outcome.ok) return refuse(outcome.failure);
 

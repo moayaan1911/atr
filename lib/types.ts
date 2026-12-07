@@ -79,13 +79,11 @@ export interface CoinRow {
   claimRatio: number | null;
   unbackedUsd: number;
   claimInflationUsd: number;
-  tags: string[];
   stablecoin: boolean;
   turnover24h: number;
   marketPairs: number;
   modifiedZ: number | null;
   anomalous: boolean;
-  residualZ: number;
   residualAnomalous: boolean;
   rankOutOfOrder: boolean;
   roundness: number | null;

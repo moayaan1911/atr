@@ -63,7 +63,7 @@ export function costCurve(capsDescending: number[]): CostBand[] {
       to,
       places: gaps.length,
       medianUsd: medianOf(gaps),
-      maxUsd: gaps.length ? Math.max(...gaps) : 0,
+      maxUsd: gaps.reduce((most, gap) => Math.max(most, gap), 0),
     };
   });
 }

@@ -63,6 +63,7 @@
     sans-serif;
   --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
+  --font-tagline: var(--font-playfair), "Playfair Display", Georgia, serif;
 }
 
 html {
@@ -100,6 +101,55 @@ body {
   font-size: clamp(1.6rem, 3.2vw, 2.4rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
+}
+
+/* The one word in the tagline set in an italic serif, carrying a gradient that
+   keeps travelling, so the claim reads as live rather than printed. The
+   gradient starts and ends on the same colour, so the loop has no seam. */
+.tagline-accent {
+  font-family: var(--font-tagline);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding-inline-end: 0.05em;
+  background-image: linear-gradient(
+    100deg,
+    var(--accent),
+    var(--accent-2),
+    var(--cyan),
+    var(--accent-2),
+    var(--accent)
+  );
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tagline-sweep 7s linear infinite;
+}
+
+@keyframes tagline-sweep {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+/* Motion reduced: the colour stays, the travel stops. */
+@media (prefers-reduced-motion: reduce) {
+  .tagline-accent {
+    animation: none;
+  }
+}
+
+/* Sections that start below the fold skip layout and paint until they are
+   scrolled near, so the first screen stays cheap on a long page. The intrinsic
+   size is a standing guess that the browser replaces with the measured one. */
+.later {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 /* Long-form copy sits on a veil so the moving background never fights it. */

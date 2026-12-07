@@ -1,13 +1,22 @@
 /**
- * Coin metadata, from the keyless public endpoint CMC publishes.
+ * Coin metadata for the modal.
  *
- * No API key, no signup, 1 credit per 250 coins if a key is used at all. The
- * response carries the logo, the description, the official links and the tags,
- * which is exactly what the modal needs beyond the numbers we already hold.
+ * This reads the keyed info endpoint rather than the anonymous one. The anonymous
+ * endpoint answers with no key at all, but it carries its own allowance and
+ * answers error 1022 (anonymous access limit) once that is spent, which in
+ * practice is after a handful of coins from one address, so most of a table
+ * opened quickly came back with no metadata at all. The keyed endpoint costs one
+ * credit per call, is held for two hours by the framework cache, and answers
+ * reliably.
  */
 
-const KEYLESS =
-  "https://pro-api.coinmarketcap.com/public-api/v2/cryptocurrency/info";
+import {
+  META_REFILL_MS,
+  callerKey,
+  giveBackMetaCall,
+  takeMetaCall,
+} from "@/lib/limits";
+import { CMC_INFO } from "@/lib/links";
 
 interface CmcInfo {
   id: number;
@@ -28,54 +37,123 @@ interface CmcInfo {
   };
 }
 
+/** Wall clock budget for one metadata call, covering the body read as well. */
+const METADATA_TIMEOUT_MS = 8000;
+
+/** Either the fields the modal reads, or the failure to answer with. */
+type MetadataOutcome =
+  | { ok: true; payload: Record<string, unknown> }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Reads one coin's metadata from upstream.
+ * @param numeric Coin id, already checked as a positive whole number.
+ * @param key Upstream key, already checked as present.
+ * @returns The fields the modal needs, or the failure to report.
+ */
+async function readMetadata(numeric: number, key: string): Promise<MetadataOutcome> {
+  // One budget for the whole exchange: this host answers in milliseconds, and a
+  // stalled body must not hold the request open with no upper bound.
+  const deadline = AbortSignal.timeout(METADATA_TIMEOUT_MS);
+
+  try {
+    // Metadata barely moves, so it is held for the same two hours as the scan.
+    const response = await fetch(`${CMC_INFO}?id=${numeric}`, {
+      headers: { accept: "application/json", "X-CMC_PRO_API_KEY": key },
+      next: { revalidate: 7200 },
+      signal: deadline,
+    });
+
+    if (!response.ok) {
+      // An id the upstream registry no longer holds answers 400. That is a miss
+      // for this coin rather than a fault, so it is reported as one.
+      if (response.status === 400) {
+        return { ok: false, status: 404, error: "no metadata for this id" };
+      }
+      console.error(
+        `Metadata for coin ${numeric} was refused with status ${response.status}`
+      );
+      return { ok: false, status: 502, error: "metadata unavailable right now" };
+    }
+
+    const body = (await response.json()) as { data?: Record<string, CmcInfo> };
+    const entry = body.data?.[String(numeric)];
+
+    if (!entry) return { ok: false, status: 404, error: "no metadata for this id" };
+
+    return {
+      ok: true,
+      payload: {
+        id: entry.id,
+        name: entry.name,
+        symbol: entry.symbol,
+        slug: entry.slug,
+        logo: entry.logo,
+        description: (entry.description ?? "").slice(0, 900),
+        website: entry.urls?.website?.[0] ?? null,
+        twitter: entry.urls?.twitter?.[0] ?? null,
+        reddit: entry.urls?.reddit?.[0] ?? null,
+        tags: (entry.tags ?? []).slice(0, 8),
+        dateAdded: entry.date_added ?? null,
+      },
+    };
+  } catch (error) {
+    if (deadline.aborted) {
+      return { ok: false, status: 504, error: "metadata request timed out" };
+    }
+    console.error(
+      `The metadata call for coin ${numeric} failed: ${
+        error instanceof Error ? `${error.name}: ${error.message}` : "unknown cause"
+      }`
+    );
+    return { ok: false, status: 502, error: "metadata request failed" };
+  }
+}
+
+/**
+ * Coin metadata for one id, from a caller's own allowances.
+ * @param request Incoming request, used to key the caller.
+ * @param context Route context carrying the id parameter.
+ * @returns The fields the modal reads, or a named failure.
+ */
 export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  request: Request,
+  context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await params;
+  const { id } = await context.params;
   const numeric = Number(id);
 
   if (!Number.isInteger(numeric) || numeric <= 0) {
     return Response.json({ error: "a numeric coin id is required" }, { status: 400 });
   }
 
-  try {
-    // Metadata barely moves, so it is held for the same two hours as the scan.
-    const response = await fetch(`${KEYLESS}?id=${numeric}`, {
-      headers: { accept: "application/json" },
-      next: { revalidate: 7200 },
-    });
+  // One bucket covers both concerns here: a call costs one credit and one slot,
+  // so a caller that walks the id space is bounded by the same counter that bounds
+  // what the walking costs.
+  const caller = callerKey(request.headers);
 
-    if (!response.ok) {
-      return Response.json(
-        { error: `metadata unavailable, upstream said ${response.status}` },
-        { status: 502 }
-      );
-    }
-
-    const payload = (await response.json()) as {
-      data?: Record<string, CmcInfo>;
-    };
-    const entry = payload.data?.[String(numeric)];
-
-    if (!entry) {
-      return Response.json({ error: "no metadata for this id" }, { status: 404 });
-    }
-
-    return Response.json({
-      id: entry.id,
-      name: entry.name,
-      symbol: entry.symbol,
-      slug: entry.slug,
-      logo: entry.logo,
-      description: (entry.description ?? "").slice(0, 900),
-      website: entry.urls?.website?.[0] ?? null,
-      twitter: entry.urls?.twitter?.[0] ?? null,
-      reddit: entry.urls?.reddit?.[0] ?? null,
-      tags: (entry.tags ?? []).slice(0, 8),
-      dateAdded: entry.date_added ?? null,
-    });
-  } catch {
-    return Response.json({ error: "metadata request failed" }, { status: 502 });
+  if (!takeMetaCall(caller)) {
+    return Response.json(
+      { error: "too many metadata calls from this address" },
+      { status: 429, headers: { "retry-after": String(Math.ceil(META_REFILL_MS / 1000)) } }
+    );
   }
+
+  const key = process.env.CMC_API_KEY;
+
+  if (key === undefined || key.length === 0) {
+    giveBackMetaCall(caller);
+    return Response.json({ error: "the metadata call is not configured" }, { status: 503 });
+  }
+
+  const outcome = await readMetadata(numeric, key);
+
+  // A call that produced nothing spent nothing upstream, so it costs the caller
+  // nothing either.
+  if (!outcome.ok) {
+    giveBackMetaCall(caller);
+    return Response.json({ error: outcome.error }, { status: outcome.status });
+  }
+
+  return Response.json(outcome.payload);
 }

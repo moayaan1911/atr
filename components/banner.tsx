@@ -17,8 +17,7 @@ export default function Banner({ children }: { children?: ReactNode }) {
           </h1>
 
           <p className="mt-6 max-w-[34ch] text-[clamp(1.15rem,2.1vw,1.6rem)] leading-snug text-ink-2 lg:max-w-none">
-            The <span className="font-bold text-accent">FINALITY</span> of Coin
-            Ranks
+            The <span className="tagline-accent">FINALITY</span> of Coin Ranks
           </p>
         </div>
 

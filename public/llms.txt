@@ -1,0 +1,27 @@
+# Audit the Rank
+
+> The finality of coin ranks. Four market caps per coin, the rank each one implies, and the contradictions inside the CoinMarketCap record, measured on a live top 500 response.
+
+Audit the Rank is a single page web tool. It requests the CoinMarketCap top 500 listings once per scan and, for every coin, puts four market caps side by side:
+
+- the market cap the record reports
+- the cap implied by the circulating supply
+- the cap implied by the fully diluted supply
+- the cap implied by the supply the project reports for itself
+
+Each of those caps implies a different rank. When two of them put the same coin in two different places, the record is contradicting itself, and the page measures the size of that disagreement instead of smoothing it away. A typical top 500 carries a few hundred such disagreements.
+
+## What it does not do
+
+- It does not value anything. No price is called fair or unfair, cheap or expensive.
+- It does not predict. There is no forecast, no signal, no score of quality.
+- It does not rank projects by merit. It compares a project's own numbers against each other.
+- It does not store data. Nothing persists between visits beyond a short request cache.
+
+## Pages
+
+- [Audit the Rank](/): the audit itself, with the horizon of every coin, the contradiction funnel, the rank table and the cost curve.
+
+## A note for automated readers
+
+The page is the thing worth reading. The JSON endpoint behind it spends a metered upstream credit on every call, so robots.txt keeps crawlers out of it on purpose, and it is described here rather than linked, so that no agent walks it by accident. Everything an answer needs is on the page.

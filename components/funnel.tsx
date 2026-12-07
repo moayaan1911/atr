@@ -110,7 +110,7 @@ export default function Funnel({
     ];
   }, [rows, ceilingIds]);
 
-  const maxTotal = Math.max(...stages.map((stage) => stage.total), 1);
+  const maxTotal = stages.reduce((most, stage) => Math.max(most, stage.total), 1);
 
   // The board is measured rather than scaled, so on a phone the labels keep the
   // size they were set in instead of shrinking along with the drawing.
@@ -158,7 +158,7 @@ export default function Funnel({
   const height = stages.length * (STAGE_H + GAP);
 
   return (
-    <section id="funnel" className="section-line">
+    <section id="funnel" className="section-line later">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>

@@ -3,8 +3,11 @@ import {
   Bricolage_Grotesque,
   Inter,
   JetBrains_Mono,
+  Playfair_Display,
   Space_Grotesk,
 } from "next/font/google";
+import { SITE, siteUrl } from "@/lib/seo";
+
 import "./globals.css";
 
 const hero = Bricolage_Grotesque({
@@ -34,17 +37,64 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+/* The single word in the tagline runs in an italic serif, so it reads as a
+   claim rather than as part of the sentence around it. */
+const tagline = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  style: ["italic"],
+  variable: "--font-playfair",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Audit the Rank",
-  description:
-    "The finality of coin ranks. Four market caps per coin, the rank each one implies, and the contradictions inside the CoinMarketCap record, measured on a live top 500 response.",
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: `${SITE.name} - ${SITE.tagline}`,
+    template: `%s | ${SITE.name}`,
+  },
+  applicationName: SITE.name,
+  description: SITE.description,
+  keywords: [...SITE.keywords],
+  authors: [{ name: SITE.author.name, url: SITE.author.url }],
+  creator: SITE.author.name,
+  publisher: SITE.author.name,
+  category: "finance",
+  alternates: { canonical: "/" },
+  // The social card is a file convention, so it is deliberately not listed here:
+  // naming it by hand would pin a hashed build URL that changes every deploy.
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "/",
+    siteName: SITE.name,
+    title: `${SITE.name} - ${SITE.tagline}`,
+    description: SITE.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE.name} - ${SITE.tagline}`,
+    description: SITE.description,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  formatDetection: { email: false, address: false, telephone: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${hero.variable} ${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${hero.variable} ${display.variable} ${body.variable} ${mono.variable} ${tagline.variable}`}
     >
       <body className="min-h-screen antialiased">{children}</body>
     </html>

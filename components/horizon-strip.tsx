@@ -11,6 +11,39 @@ const MID = HEIGHT / 2;
 const SPAN = HEIGHT / 2 - 16;
 
 /**
+ * Vertical offset for one tick, square root scaled so small moves stay readable.
+ * @param row Row to place.
+ * @param maxMove Largest absolute move in the set, which sets the scale.
+ * @returns Offset in SVG units, negative for a climb.
+ */
+function offsetFor(row: CoinRow, maxMove: number): number {
+  if (row.placesMoved === 0) return 0;
+  const scale = Math.sqrt(Math.abs(row.placesMoved) / maxMove);
+  return -Math.sign(row.placesMoved) * scale * SPAN;
+}
+
+/**
+ * Colour role for one tick.
+ * @param row Row to colour.
+ * @returns A CSS colour value.
+ */
+function colorFor(row: CoinRow): string {
+  if (!row.hasReport) return "var(--sev-none)";
+  if (row.claimRatio !== null && row.claimRatio > 5) return "var(--sev-real)";
+  return row.placesMoved >= 0 ? "var(--cyan)" : "var(--accent-2)";
+}
+
+/**
+ * Horizontal position of a tick inside the view box.
+ * @param index Position in rank order.
+ * @param count Rows in the strip.
+ * @returns X in SVG units.
+ */
+function xFor(index: number, count: number): number {
+  return (index / Math.max(count - 1, 1)) * WIDTH;
+}
+
+/**
  * The horizon. One tick per coin in rank order: above the line it climbs on its
  * own claim, below the line it falls, flat grey means the project reports
  * nothing at all. The whole book in one glance, no row opened.
@@ -32,22 +65,57 @@ export default function HorizonStrip({
     [rows]
   );
 
+  // A fold rather than a spread into Math.max, so the argument count never depends
+  // on how many rows the page carries.
   const maxMove = useMemo(
-    () => Math.max(...ordered.map((row) => Math.abs(row.placesMoved)), 1),
+    () => ordered.reduce((most, row) => Math.max(most, Math.abs(row.placesMoved)), 1),
     [ordered]
   );
 
-  const offsetFor = (row: CoinRow) => {
-    if (row.placesMoved === 0) return 0;
-    const scale = Math.sqrt(Math.abs(row.placesMoved) / maxMove);
-    return -Math.sign(row.placesMoved) * scale * SPAN;
-  };
+  // Ticks are batched into one path per colour and opacity instead of one element
+  // per coin. Five hundred lines meant every pointer move re-rendered five hundred
+  // nodes to highlight one of them; now the static ticks are built once and only
+  // the highlighted ticks are drawn separately.
+  const tickPaths = useMemo(() => {
+    const groups = new Map<string, { key: string; color: string; opacity: number; d: string[] }>();
 
-  const colorFor = (row: CoinRow) => {
-    if (!row.hasReport) return "var(--sev-none)";
-    if (row.claimRatio !== null && row.claimRatio > 5) return "var(--sev-real)";
-    return row.placesMoved >= 0 ? "var(--cyan)" : "var(--accent-2)";
-  };
+    ordered.forEach((row, index) => {
+      const x = xFor(index, ordered.length).toFixed(1);
+      const end = (MID + offsetFor(row, maxMove)).toFixed(1);
+      const opacity = row.hasReport ? 0.68 : 0.28;
+      const color = colorFor(row);
+      const key = `${color}|${opacity}`;
+      const group = groups.get(key) ?? { key, color, opacity, d: [] };
+      group.d.push(`M${x} ${MID}L${x} ${end}`);
+      groups.set(key, group);
+    });
+
+    return [...groups.values()];
+  }, [ordered, maxMove]);
+
+  /** The ticks that are highlighted right now, at most one hovered and one selected. */
+  const highlights = useMemo(() => {
+    const marks: { key: string; x: number; end: number; color: string }[] = [];
+
+    const mark = (key: string, index: number) => {
+      const row = ordered[index];
+      if (row === undefined) return;
+      marks.push({
+        key,
+        x: xFor(index, ordered.length),
+        end: MID + offsetFor(row, maxMove),
+        color: colorFor(row),
+      });
+    };
+
+    if (hovered !== null) mark("hovered", hovered);
+    if (selectedId !== null) {
+      const index = ordered.findIndex((row) => row.id === selectedId);
+      if (index >= 0) mark("selected", index);
+    }
+
+    return marks;
+  }, [hovered, selectedId, ordered, maxMove]);
 
   const active = hovered === null ? null : (ordered[hovered] ?? null);
 
@@ -60,7 +128,7 @@ export default function HorizonStrip({
   };
 
   return (
-    <section id="horizon">
+    <section id="horizon" className="later">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
@@ -102,23 +170,28 @@ export default function HorizonStrip({
               stroke="var(--line-strong)"
               strokeDasharray="4 6"
             />
-            {ordered.map((row, index) => {
-              const x = (index / Math.max(ordered.length - 1, 1)) * WIDTH;
-              const end = MID + offsetFor(row);
-              const isActive = hovered === index || selectedId === row.id;
-              return (
-                <line
-                  key={row.id}
-                  x1={x}
-                  x2={x}
-                  y1={MID}
-                  y2={end}
-                  stroke={colorFor(row)}
-                  strokeWidth={isActive ? 3.4 : 1.6}
-                  strokeOpacity={isActive ? 1 : row.hasReport ? 0.68 : 0.28}
-                />
-              );
-            })}
+            {tickPaths.map((group) => (
+              <path
+                key={group.key}
+                d={group.d.join("")}
+                stroke={group.color}
+                strokeWidth={1.6}
+                strokeOpacity={group.opacity}
+                fill="none"
+              />
+            ))}
+            {highlights.map((mark) => (
+              <line
+                key={mark.key}
+                x1={mark.x}
+                x2={mark.x}
+                y1={MID}
+                y2={mark.end}
+                stroke={mark.color}
+                strokeWidth={3.4}
+                strokeOpacity={1}
+              />
+            ))}
             <rect
               x="0"
               y="0"

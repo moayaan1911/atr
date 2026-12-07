@@ -15,10 +15,10 @@ export default function CostCurve({
   powerLaw: PowerLawFit;
   costPerPlace: { rank10: number; rank100: number; rank500: number };
 }) {
-  const max = Math.max(...curve.map((band) => band.medianUsd), 1);
+  const max = curve.reduce((most, band) => Math.max(most, band.medianUsd), 1);
 
   return (
-    <section>
+    <section className="later">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>

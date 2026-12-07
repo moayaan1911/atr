@@ -184,6 +184,10 @@ export function checkContradictions(coins: CmcCoin[]): Contradiction[] {
     value: number,
     ceilingValue: number
   ) => {
+    // Every call site only records against a ceiling that exists, so this is local
+    // insurance rather than a live path: the division below cannot produce a non
+    // finite number even if a future caller forgets its own guard.
+    if (ceilingValue === 0) return;
     const breachPct = ((value - ceilingValue) / ceilingValue) * 100;
     found.push({
       symbol: coin.symbol,

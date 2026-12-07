@@ -1,0 +1,21 @@
+# What must never reach a deployment.
+#
+# A git based import is already safe, because .env* is in .gitignore and the repo
+# never contains the key. This file covers the other paths: a directory upload or
+# a CLI deploy, which read .vercelignore rather than .gitignore.
+#
+# Note one documented hole, so nobody walks into it: `vercel deploy --prebuilt`
+# has been reported to ignore this file and upload .env anyway (vercel/vercel
+# issue 14367). Use the dashboard git import, and do not run a prebuilt deploy
+# from this folder with a key on disk.
+.env
+.env.*
+.env.local
+
+# Not source. Both are rebuilt on the host.
+node_modules
+.next
+*.tsbuildinfo
+
+# Editor and operating system noise.
+.DS_Store

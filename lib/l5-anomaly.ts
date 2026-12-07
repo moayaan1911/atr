@@ -130,8 +130,10 @@ export function scoreAnomalies(rows: CoinRow[], fit: PowerLawFit): AnomalySummar
       const predicted =
         fit.intercept + fit.slope * Math.log(row.positions.rankable);
       const residual = Math.log(row.caps.rankable) - predicted;
-      row.residualZ = modifiedZScore(residual, residualCenter, residualMad);
-      row.residualAnomalous = Math.abs(row.residualZ) > MODIFIED_Z_FLAG;
+      // The score is needed to decide the flag and for nothing else, so it stays a
+      // local instead of riding along in every row the client receives.
+      const residualScore = modifiedZScore(residual, residualCenter, residualMad);
+      row.residualAnomalous = Math.abs(residualScore) > MODIFIED_Z_FLAG;
       if (row.residualAnomalous) flaggedByResidual += 1;
     }
   });

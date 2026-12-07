@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { CapBasis, CoinRow } from "@/lib/types";
 import { count, places, ratio, usd } from "@/lib/format";
+import { cmcCoinPage, safeExternalUrl, safeLogoUrl } from "@/lib/links";
 
 type CapMeta = Record<
   CapBasis,
@@ -50,6 +51,7 @@ export default function CoinModal({
 }) {
   const [meta, setMeta] = useState<CoinMeta | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   const coinId = row?.id ?? null;
 
@@ -74,15 +76,49 @@ export default function CoinModal({
 
   useEffect(() => {
     if (coinId === null) return;
+
+    // This panel is a custom dialog rather than a native one, so it owns the
+    // keyboard: focus moves in when it opens, Tab cycles inside it, and focus
+    // goes back to whatever held it before on close. A native dialog would do
+    // this itself, and swapping to one would change how the overlay and its
+    // backdrop render, which is not a change to make blind.
+    const panel = panelRef.current;
+    const heldBefore = document.activeElement as HTMLElement | null;
+    panel?.focus();
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || panel === null) return;
+
+      const inside = panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      );
+      if (inside.length === 0) return;
+
+      const first = inside[0];
+      const last = inside[inside.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || active === panel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
+      document.body.style.overflow = previousOverflow;
+      heldBefore?.focus?.();
     };
   }, [coinId, onClose]);
 
@@ -95,16 +131,18 @@ export default function CoinModal({
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
 
-  const logo =
-    meta?.logo ??
-    `https://s2.coinmarketcap.com/static/img/coins/64x64/${row.id}.png`;
+  const logo = safeLogoUrl(meta?.logo, row.id);
 
+  // The three project links are read from someone else's record, so each one is
+  // checked and dropped when it is not a plain web address.
   const links = [
-    { label: "CoinMarketCap", href: `https://coinmarketcap.com/currencies/${slug}/` },
-    meta?.website ? { label: "Website", href: meta.website } : null,
-    meta?.twitter ? { label: "X", href: meta.twitter } : null,
-    meta?.reddit ? { label: "Reddit", href: meta.reddit } : null,
-  ].filter((entry): entry is { label: string; href: string } => entry !== null);
+    { label: "CoinMarketCap", href: cmcCoinPage(slug) },
+    ...([
+      { label: "Website", href: safeExternalUrl(meta?.website) },
+      { label: "X", href: safeExternalUrl(meta?.twitter) },
+      { label: "Reddit", href: safeExternalUrl(meta?.reddit) },
+    ].filter((entry): entry is { label: string; href: string } => entry.href !== null)),
+  ];
 
   const findings: Finding[] = [
     row.rankOutOfOrder
@@ -151,6 +189,8 @@ export default function CoinModal({
       />
 
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`${row.symbol} evidence`}

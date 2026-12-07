@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import type { CapBasis, CoinRow } from "@/lib/types";
 import { count, places, ratio, usd } from "@/lib/format";
+import { cmcLogo } from "@/lib/links";
 
 type Density = "compact" | "comfortable";
 
@@ -29,7 +30,7 @@ function CoinLogo({ id, symbol }: { id: number; symbol: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`https://s2.coinmarketcap.com/static/img/coins/64x64/${id}.png`}
+      src={cmcLogo(id)}
       alt=""
       aria-hidden="true"
       width={22}
@@ -84,7 +85,7 @@ export default function RankTable({
   const cellY = density === "compact" ? "py-2" : "py-3.5";
 
   return (
-    <section id="table" className="veil-light">
+    <section id="table" className="veil-light later">
       <div className="mx-auto max-w-[1280px] px-5 py-16 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>

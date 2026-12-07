@@ -54,10 +54,13 @@ test("refresh ignores the hold and scans again", async () => {
 test("the hold expires after the window", async () => {
   calls = 0;
   await scanLive(500, 1);
-  const realNow = Date.now;
-  Date.now = () => realNow() + CACHE_TTL_MS + 1_000;
+  // The hold is timed on the monotonic clock, so the clock it has to be moved is
+  // that one. The own property is removed afterwards rather than reassigned, so
+  // the native method is back on the prototype for every later test.
+  const realNow = performance.now.bind(performance);
+  (performance as { now: () => number }).now = () => realNow() + CACHE_TTL_MS + 1_000;
   const after = await scanLive(500, 1);
-  Date.now = realNow;
+  delete (performance as { now?: () => number }).now;
   assert.ok(after.ok);
   assert.equal(calls, 1, "one upstream call after the window closed");
   assert.equal(after.ok && after.report.evidence.cached, false);
@@ -71,6 +74,24 @@ test("each page is held separately", async () => {
   const same = await scanLive(499, 1);
   assert.equal(calls, 2, "the held page is reused");
   assert.equal(same.ok && same.report.evidence.cached, true);
+});
+
+test("two racing refreshes on one page share a single upstream call", async () => {
+  calls = 0;
+  const immediate = globalThis.fetch;
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    return immediate(...args);
+  }) as typeof fetch;
+
+  const [left, right] = await Promise.all([
+    scanLive(400, 1, true),
+    scanLive(400, 1, true),
+  ]);
+  globalThis.fetch = immediate;
+
+  assert.ok(left.ok && right.ok);
+  assert.equal(calls, 1, "one paid call for two racing refreshes");
 });
 
 test("a failure is never held", async () => {
