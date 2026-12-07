@@ -126,8 +126,9 @@ Three commands, nothing to configure, no services to stand up.
 git clone https://github.com/moayaan1911/atr.git
 cd atr
 
-# 2. Add your own key, server side only
-echo 'CMC_API_KEY=your_key_here' > .env.local
+# 2. Add your own key, server side only. .env.example lists what gets read.
+cp .env.example .env.local
+#    then set CMC_API_KEY inside .env.local
 
 # 3. Run
 npm install && npm run dev
