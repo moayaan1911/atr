@@ -15,8 +15,9 @@ measured on a live top 500 response.
 [![Tests](https://img.shields.io/badge/tests-30%20passing-22c55e)](./test)
 [![Database](https://img.shields.io/badge/database-none-8b5cf6)](#)
 [![Upstream](https://img.shields.io/badge/upstream-CoinMarketCap%20API-f59e0b)](https://coinmarketcap.com/api/)
+[![Demo](https://img.shields.io/badge/demo-watch%20the%20video-ff0000?logo=youtube&logoColor=white)](https://youtu.be/JLP7NjoZOZE)
 
-[Data contract](docs/data-contract.md) · [License](LICENSE.md) · Routes: `/`, `/faq`, `/how-it-works`
+[Watch the demo](https://youtu.be/JLP7NjoZOZE) · [Live app](https://audittherank.vercel.app) · [Data contract](docs/data-contract.md) · [License](LICENSE.md) · Routes: `/`, `/faq`, `/how-it-works`
 
 </div>
 
@@ -287,8 +288,9 @@ node scripts/capture.mjs 500
   fabricated distribution is not evidence. Sensitivity bands replace it.
 - Not affiliated with CoinMarketCap. Their API is the only upstream, and every field this tool reads
   is named in `docs/data-contract.md`.
-- The demo video and the live URL land with the submission. Until then this repository is the source
-  of truth, and everything the page shows can be produced locally with your own key.
+- Watch the 54 second demo: [youtu.be/JLP7NjoZOZE](https://youtu.be/JLP7NjoZOZE). The live app is at
+  [audittherank.vercel.app](https://audittherank.vercel.app). This repository is the source of truth, and
+  everything the page shows can be produced locally with your own key.
 
 ---
 
@@ -298,7 +300,7 @@ node scripts/capture.mjs 500
 
 ## Credits
 
-Built by [MD Ayaan Siddiqui](https://moayaan.com) for the **Build for Markets and Trading Tools** track.
+Built by [MD Ayaan Siddiqui](https://moayaan.com).
 
 The code, the tests, the copy and the social card were written end to end with
 Hermes Agent running DeepSeek V4.1 Flash. The direction, the review and every product decision
